@@ -47,7 +47,10 @@ public class PlataformaSecurityConfig {
                 .logoutSuccessUrl("/plataforma/login?logout")
                 .invalidateHttpSession(true)
                 .deleteCookies("JSESSIONID"));
-
+                http.headers(headers -> headers
+                    .contentSecurityPolicy(csp -> csp.policyDirectives(
+                            "default-src 'self'; object-src 'none'; base-uri 'self'; "
+                                    + "frame-ancestors 'none'; form-action 'self'")));
         return http.build();
     }
 }

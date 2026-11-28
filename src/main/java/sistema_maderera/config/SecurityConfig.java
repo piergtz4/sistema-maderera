@@ -26,6 +26,10 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, UsuarioService usuarios, SedeContexto sedes, AccesoSedeService accesos)
             throws Exception {
+                http.headers(headers -> headers
+                    .contentSecurityPolicy(csp -> csp.policyDirectives(
+                        "default-src 'self'; object-src 'none'; base-uri 'self'; "
+                        + "frame-ancestors 'none'; form-action 'self'")));
         http.authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/", "/login", "/error", "/css/**", "/js/**", "/img/**").permitAll()
