@@ -9,12 +9,18 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import sistema_maderera.security.SesionVigenteFilter;
 import sistema_maderera.service.UsuarioService;
 import sistema_maderera.service.SedeContexto;
 import sistema_maderera.service.AccesoSedeService;
 import sistema_maderera.security.GestionSedeFilter;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import sistema_maderera.security.AutenticacionConLimiteIntentos;
+import sistema_maderera.service.IntentosInicioSesionService;
+import sistema_maderera.security.InicioSesionBloqueadoException;
 
 @Configuration
 public class SecurityConfig {
@@ -24,8 +30,13 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, UsuarioService usuarios, SedeContexto sedes, AccesoSedeService accesos)
-            throws Exception {
+        public SecurityFilterChain securityFilterChain(HttpSecurity http, UsuarioService usuarios,
+            SedeContexto sedes, AccesoSedeService accesos, PasswordEncoder encoder,
+            IntentosInicioSesionService intentos) throws Exception {
+                var proveedor = new DaoAuthenticationProvider(usuarios);
+                proveedor.setPasswordEncoder(encoder);
+                var autenticacion = new AutenticacionConLimiteIntentos(
+                new ProviderManager(proveedor), intentos, "empresa");
                 http.headers(headers -> headers
                     .contentSecurityPolicy(csp -> csp.policyDirectives(
                         "default-src 'self'; object-src 'none'; base-uri 'self'; "
@@ -56,7 +67,7 @@ public class SecurityConfig {
                     .hasAnyRole("ADMINISTRADOR_GENERAL", "ADMINISTRADOR")
                 .anyRequest().hasAnyRole(
                     "ADMINISTRADOR_GENERAL", "ADMINISTRADOR", "CONTADOR"))
-            .userDetailsService(usuarios)
+            .authenticationManager(autenticacion)
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/")))
             .requestCache(cache -> cache.disable())
@@ -64,12 +75,29 @@ public class SecurityConfig {
                 .loginPage("/")
                 .loginProcessingUrl("/login")
                 .usernameParameter("usuario")
+                .authenticationDetailsSource(request -> {
+                    request.getSession();
+                    return new WebAuthenticationDetails(request);
+                })
                 .successHandler((request, response, authentication) -> {
                     response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write(
                             "{\"success\":true,\"message\":\"Inicio de sesión correcto.\"}");
                 })
                 .failureHandler((request, response, exception) -> {
+                if (exception instanceof InicioSesionBloqueadoException bloqueo) {
+                    long segundos = Math.max(1, (bloqueo.getTiempoRestante().toMillis() + 999) / 1000);
+                    long minutos = (segundos + 59) / 60;
+                    String espera = minutos == 1 ? "1 minuto" : minutos + " minutos";
+
+                    response.setStatus(429);
+                    response.setHeader("Retry-After", Long.toString(segundos));
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write(
+                            "{\"success\":false,\"message\":\"Demasiados intentos. Vuelve a intentarlo en "
+                                    + espera + ".\"}");
+                    return;
+                }
                     response.setStatus(401);
                     response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write("{\"success\":false,\"message\":"

@@ -29,6 +29,7 @@ import sistema_maderera.repository.TransferenciaRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -160,6 +161,36 @@ class SecurityIntegrationTests {
         sedes.save(sede);
         mvc.perform(post("/login").with(csrf()).param("usuario", "operador").param("password", "ClaveDePrueba1"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tresFallosBloqueanLaSesionAunqueSeCorrijaElUsuario() throws Exception {
+        MockHttpSession navegador = (MockHttpSession) mvc.perform(get("/"))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+        assertThat(navegador).isNotNull();
+
+        for (String usuario : new String[] {"equivocado-uno", "equivocado-dos"}) {
+            mvc.perform(post("/login").session(navegador).with(csrf())
+                    .param("usuario", usuario).param("password", "incorrecta"))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/login").session(navegador).with(csrf())
+                .param("usuario", "operador").param("password", "incorrecta"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.message").value(containsString("5 minutos")));
+
+        mvc.perform(get("/").session(navegador))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("bloqueoRestanteMs", greaterThan(0L)))
+                .andExpect(content().string(containsString("data-bloqueo-restante-ms=")));
+
+        mvc.perform(post("/login").session(navegador).with(csrf())
+                .param("usuario", "admin").param("password", "ClaveDePrueba1"))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(post("/login").session(new MockHttpSession()).with(csrf())
+                .param("usuario", "admin").param("password", "ClaveDePrueba1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true));
     }
 
     @Test

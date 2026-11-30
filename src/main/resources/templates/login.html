@@ -52,8 +52,12 @@
                             para continuar.
                         </p>
                     </header>
-                    <form class="login-form" id="loginForm" th:action="@{/login}" method="post">
+                    <form class="login-form" id="loginForm" th:action="@{/login}" method="post"
+                          th:attr="data-bloqueo-restante-ms=${bloqueoRestanteMs}">
                         <p id="loginMessage" class="login-message" role="status" aria-live="polite" hidden></p>
+                        <p id="loginBloqueo" class="login-message" role="status" aria-atomic="false" hidden>
+                            Demasiados intentos. Vuelve a intentarlo en <span id="loginTiempoRestante" role="timer" aria-live="off"></span>.
+                        </p>
                         <div class="form-group">
                             <label for="usuario">Usuario</label>
                             <div class="input-wrapper">
