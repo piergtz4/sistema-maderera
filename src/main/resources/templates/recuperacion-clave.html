@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MADERPRO | Recuperar contraseña</title>
+    <link rel="stylesheet" th:href="@{/css/login.css}">
+</head>
+<body>
+<main class="login-panel recovery-page">
+    <div class="login-content">
+        <header class="login-header">
+            <img class="recovery-logo" th:src="@{/img/LogoPro.png}" alt="MADERPRO">
+            <h1 th:if="${!restablecer}">Recuperar contraseña</h1>
+            <h1 th:if="${restablecer}">Crear nueva contraseña</h1>
+            <p th:if="${!restablecer}">Si eres administrador general, solicita el enlace con el correo registrado de tu empresa. Para las demás cuentas, solicita ayuda a tu administrador general.</p>
+        </header>
+
+        <th:block th:if="${!restablecer}">
+            <p class="login-message" th:unless="${correoDisponible}" role="status">
+                El envío de enlaces de recuperación todavía no está disponible.
+            </p>
+            <form class="login-form" th:if="${correoDisponible}" th:action="@{/recuperar-clave}" method="post">
+                <p class="login-message success" th:if="${solicitudRecibida}" role="status">
+                    Si los datos corresponden a un administrador general activo, enviaremos el enlace al correo de su empresa.
+                </p>
+                <div class="form-group">
+                    <label for="usuario">Usuario</label>
+                    <div class="input-wrapper"><input id="usuario" name="usuario" required maxlength="50" autocomplete="username"></div>
+                </div>
+                <div class="form-group">
+                    <label for="email">Correo registrado de la empresa</label>
+                    <div class="input-wrapper"><input id="email" name="email" type="email" required maxlength="150" autocomplete="email"></div>
+                </div>
+                <button class="login-button" type="submit">Enviar enlace</button>
+            </form>
+        </th:block>
+
+        <th:block th:if="${restablecer}">
+            <div th:unless="${enlaceValido}">
+                <p class="login-message" role="alert">El enlace es inválido, venció o ya se usó.</p>
+                <a class="forgot-password recovery-link" th:href="@{/recuperar-clave}">Solicitar otro enlace</a>
+            </div>
+            <form class="login-form" th:if="${enlaceValido}" th:action="@{/restablecer-clave}" method="post">
+                <input type="hidden" name="token" th:value="${token}">
+                <p class="login-message" th:if="${error}" th:text="${error}" role="alert"></p>
+                <div class="form-group">
+                    <label for="nueva">Nueva contraseña</label>
+                    <div class="input-wrapper"><input id="nueva" name="nueva" type="password" required minlength="12" maxlength="72" autocomplete="new-password" aria-describedby="ayuda-clave"></div>
+                    <p id="ayuda-clave" class="recovery-help">Usa al menos 12 caracteres e incluye letras y números.</p>
+                </div>
+                <div class="form-group">
+                    <label for="confirmacion">Confirmar nueva contraseña</label>
+                    <div class="input-wrapper"><input id="confirmacion" name="confirmacion" type="password" required maxlength="72" autocomplete="new-password"></div>
+                </div>
+                <button class="login-button" type="submit">Cambiar contraseña</button>
+            </form>
+        </th:block>
+
+        <a class="forgot-password recovery-link" th:href="@{/}">Volver a iniciar sesión</a>
+    </div>
+</main>
+</body>
+</html>

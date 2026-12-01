@@ -43,7 +43,8 @@ public class SecurityConfig {
                         + "frame-ancestors 'none'; form-action 'self'")));
         http.authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers("/", "/login", "/error", "/css/**", "/js/**", "/img/**").permitAll()
+                .requestMatchers("/", "/login", "/recuperar-clave", "/restablecer-clave",
+                        "/error", "/css/**", "/js/**", "/img/**").permitAll()
                 .requestMatchers("/configuracion/**").hasRole("ADMINISTRADOR_GENERAL")
                 .requestMatchers("/sedes", "/sedes/**").hasRole("ADMINISTRADOR_GENERAL")
                 .requestMatchers("/usuarios", "/usuarios/**").hasRole("ADMINISTRADOR_GENERAL")

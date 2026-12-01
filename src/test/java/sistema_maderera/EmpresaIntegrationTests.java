@@ -135,7 +135,7 @@ class EmpresaIntegrationTests {
                 .param("nombreComercial", "  Maderera   Los Andes  ")
                 .param("razonSocial", "Maderera Los Andes S.A.C.")
                 .param("ruc", "20123456789").param("telefono", "+51 999 111 222")
-                .param("email", "ventas@losandes.test").param("direccion", "Ica"))
+                .param("email", "ventas@losandes.test").param("claveActual", "ClaveDePrueba1").param("direccion", "Ica"))
                 .andExpect(redirectedUrl("/configuracion"));
         Empresa guardada = empresas.findById(empresa.getId()).orElseThrow();
         assertThat(guardada.getNombreComercial()).isEqualTo("Maderera Los Andes");

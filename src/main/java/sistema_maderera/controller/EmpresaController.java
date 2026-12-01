@@ -69,10 +69,11 @@ public class EmpresaController {
     public String guardar(@AuthenticationPrincipal UsuarioPrincipal usuario,
             @Valid @ModelAttribute("empresa") EmpresaForm form, BindingResult errores,
             @RequestParam(name = "logo", required = false) MultipartFile logo,
+            @RequestParam(required = false) String claveActual,
             Model model, RedirectAttributes flash) {
         if (!errores.hasErrors()) {
             try {
-                empresas.guardar(usuario.getDatos().empresaId(), form, logo);
+                empresas.guardar(usuario.getDatos().empresaId(), usuario.getDatos().usuarioId(), form, logo, claveActual);
                 flash.addFlashAttribute("mensaje", "Configuración de la empresa actualizada.");
                 return "redirect:/configuracion";
             } catch (ReglaNegocioException e) {

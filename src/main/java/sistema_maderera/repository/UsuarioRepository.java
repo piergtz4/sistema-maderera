@@ -17,6 +17,16 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @EntityGraph(attributePaths = {"empresa", "sede"})
     Optional<Usuario> findByUsuarioIgnoreCase(String usuario);
 
+    @Query("select u.id from Usuario u where lower(u.usuario) = :usuario")
+    Optional<Long> buscarIdPorUsuario(String usuario);
+
+    @Query("select u.empresa.id from Usuario u where u.id = :id")
+    Optional<Long> buscarEmpresaId(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Usuario u where u.id = :id")
+    Optional<Usuario> bloquearPorId(Long id);
+
     @EntityGraph(attributePaths = {"sede"})
     List<Usuario> findByEmpresaIdOrderByNombreAsc(Long empresaId);
 

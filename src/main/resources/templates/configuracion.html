@@ -28,7 +28,10 @@
                         <label>Razón social<input th:field="*{razonSocial}" maxlength="150"></label>
                         <label>RUC<input th:field="*{ruc}" inputmode="numeric" maxlength="11" pattern="[0-9]{11}" placeholder="11 dígitos"></label>
                         <label>Teléfono<input th:field="*{telefono}" maxlength="30" autocomplete="tel"></label>
-                        <label>Correo electrónico<input th:field="*{email}" type="email" maxlength="150" autocomplete="email"></label>
+                        <label>Correo electrónico<input th:field="*{email}" type="email" maxlength="150" autocomplete="email">
+                            <span class="help">Aquí recibe el enlace de recuperación el administrador general.</span></label>
+                        <label>Contraseña actual<input name="claveActual" type="password" maxlength="72" autocomplete="current-password">
+                            <span class="help">Complétala solo si vas a cambiar el correo.</span></label>
                         <label class="full-width">Dirección<textarea th:field="*{direccion}" maxlength="255"></textarea></label>
                     </div>
                     <div class="form-actions"><a class="secondary-button" th:href="@{/dashboard}">Cancelar</a><button class="primary-button" type="submit">Guardar configuración</button></div>

@@ -3,6 +3,8 @@ package sistema_maderera.service;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Objects;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -11,16 +13,25 @@ import sistema_maderera.entity.Empresa;
 import sistema_maderera.exception.RecursoNoEncontradoException;
 import sistema_maderera.exception.ReglaNegocioException;
 import sistema_maderera.repository.EmpresaRepository;
+import sistema_maderera.repository.RecuperacionClaveRepository;
+import sistema_maderera.repository.UsuarioRepository;
 
 @Service
 @Transactional(readOnly = true)
 public class EmpresaService {
     private static final long MAX_LOGO = 2L * 1024 * 1024;
     private final EmpresaRepository empresas;
+    private final UsuarioRepository usuarios;
+    private final RecuperacionClaveRepository recuperaciones;
+    private final PasswordEncoder encoder;
     private final ValidacionService validacion;
 
-    public EmpresaService(EmpresaRepository empresas, ValidacionService validacion) {
+    public EmpresaService(EmpresaRepository empresas, UsuarioRepository usuarios,
+            RecuperacionClaveRepository recuperaciones, PasswordEncoder encoder, ValidacionService validacion) {
         this.empresas = empresas;
+        this.usuarios = usuarios;
+        this.recuperaciones = recuperaciones;
+        this.encoder = encoder;
         this.validacion = validacion;
     }
 
@@ -51,14 +62,27 @@ public class EmpresaService {
     }
 
     @Transactional
-    public Empresa guardar(Long id, EmpresaForm form, MultipartFile logo) {
+    public Empresa guardar(Long id, Long actorId, EmpresaForm form, MultipartFile logo, String claveActual) {
         validacion.validar(form);
-        Empresa empresa = buscar(id);
+        Empresa empresa = empresas.bloquearParaUsuarios(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Empresa no encontrada."));
+        String correo = form.getEmail() == null ? empresa.getEmail() : limpiarOpcional(form.getEmail());
+        if (!Objects.equals(empresa.getEmail(), correo)) {
+            var actor = usuarios.bloquearPorId(actorId)
+                    .filter(usuario -> id.equals(usuario.getEmpresa().getId())
+                            && "ADMINISTRADOR_GENERAL".equals(usuario.getRol()) && Boolean.TRUE.equals(usuario.getEstado()))
+                    .orElseThrow(() -> new ReglaNegocioException("Solo el administrador general puede cambiar el correo."));
+            if (claveActual == null || claveActual.getBytes(StandardCharsets.UTF_8).length > 72
+                    || !encoder.matches(claveActual, actor.getPassword())) {
+                throw new ReglaNegocioException("Para cambiar el correo de la empresa, confirma tu contraseña actual.");
+            }
+            empresa.setEmail(correo);
+            recuperaciones.invalidarPorEmpresa(id);
+        }
         empresa.setNombreComercial(limpiar(form.getNombreComercial()));
         empresa.setRazonSocial(limpiarOpcional(form.getRazonSocial()));
         empresa.setRuc(limpiarOpcional(form.getRuc()));
         empresa.setTelefono(limpiarOpcional(form.getTelefono()));
-        empresa.setEmail(limpiarOpcional(form.getEmail()));
         empresa.setDireccion(limpiarOpcional(form.getDireccion()));
         if (form.isEliminarLogo()) {
             empresa.setLogoDatos(null);

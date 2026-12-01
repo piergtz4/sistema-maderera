@@ -1,7 +1,10 @@
 package sistema_maderera.service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +17,8 @@ import sistema_maderera.dto.PlanEmpresaForm;
 import sistema_maderera.exception.ReglaNegocioException;
 import sistema_maderera.exception.RecursoNoEncontradoException;
 import sistema_maderera.repository.EmpresaRepository;
+import sistema_maderera.repository.AdministradorPlataformaRepository;
+import sistema_maderera.repository.RecuperacionClaveRepository;
 
 @Service
 @Transactional(readOnly = true)
@@ -24,14 +29,22 @@ public class PlataformaEmpresaService {
     private final UsuarioGestionService usuarios;
     private final ValidacionService validacion;
     private final PlanEmpresaService planes;
+    private final AdministradorPlataformaRepository administradores;
+    private final RecuperacionClaveRepository recuperaciones;
+    private final PasswordEncoder encoder;
 
     public PlataformaEmpresaService(EmpresaRepository empresas, SedeService sedes,
-            UsuarioGestionService usuarios, ValidacionService validacion, PlanEmpresaService planes) {
+            UsuarioGestionService usuarios, ValidacionService validacion, PlanEmpresaService planes,
+            AdministradorPlataformaRepository administradores, RecuperacionClaveRepository recuperaciones,
+            PasswordEncoder encoder) {
         this.empresas = empresas;
         this.sedes = sedes;
         this.usuarios = usuarios;
         this.validacion = validacion;
         this.planes = planes;
+        this.administradores = administradores;
+        this.recuperaciones = recuperaciones;
+        this.encoder = encoder;
     }
 
     public List<Empresa> listar() {
@@ -55,10 +68,21 @@ public class PlataformaEmpresaService {
     }
 
     @Transactional
-    public Empresa editar(Long id, EmpresaForm form) {
+    public Empresa editar(Long id, EmpresaForm form, Long actorId, String claveActual) {
         validacion.validar(form);
         Empresa empresa = bloquear(id);
         validarRuc(form.getRuc(), id);
+        String correo = form.getEmail() == null ? empresa.getEmail() : limpiar(form.getEmail());
+        if (!Objects.equals(empresa.getEmail(), correo)) {
+            var actor = administradores.findById(actorId).filter(admin -> Boolean.TRUE.equals(admin.getEstado()))
+                    .orElseThrow(() -> new ReglaNegocioException("Tu cuenta de plataforma debe estar activa."));
+            if (claveActual == null || claveActual.getBytes(StandardCharsets.UTF_8).length > 72
+                    || !encoder.matches(claveActual, actor.getPassword())) {
+                throw new ReglaNegocioException("Para cambiar el correo de la empresa, confirma tu contraseña de plataforma.");
+            }
+            empresa.setEmail(correo);
+            recuperaciones.invalidarPorEmpresa(id);
+        }
         aplicarDatos(empresa, form);
         return empresas.saveAndFlush(empresa);
     }
@@ -87,6 +111,7 @@ public class PlataformaEmpresaService {
 
         Empresa empresa = new Empresa();
         aplicarDatos(empresa, datos);
+        empresa.setEmail(limpiar(datos.getEmail()));
         empresa.setPlanComercial(resumen.plan());
         empresa.setPeriodicidadPlan(resumen.periodicidad());
         empresa.setSedesAdicionales(resumen.sedesAdicionales());
@@ -136,7 +161,6 @@ public class PlataformaEmpresaService {
         empresa.setNombreComercial(limpiar(form.getNombreComercial()));
         empresa.setRazonSocial(limpiar(form.getRazonSocial()));
         empresa.setRuc(form.getRuc());
-        empresa.setEmail(limpiar(form.getEmail()));
         empresa.setTelefono(limpiar(form.getTelefono()));
         empresa.setDireccion(limpiar(form.getDireccion()));
     }

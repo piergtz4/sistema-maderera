@@ -58,10 +58,11 @@ public class PlataformaEmpresaController {
     @PostMapping("/{id}")
     public String guardar(@AuthenticationPrincipal AdministradorPlataformaPrincipal administrador,
             @PathVariable Long id, @Valid @ModelAttribute("empresa") EmpresaForm form,
-            BindingResult errores, Model model, RedirectAttributes flash) {
+            BindingResult errores, @RequestParam(required = false) String claveActual, Model model,
+            RedirectAttributes flash) {
         if (!errores.hasErrors()) {
             try {
-                empresas.editar(id, form);
+                empresas.editar(id, form, administrador.getId(), claveActual);
                 flash.addFlashAttribute("mensaje", "Datos de la empresa actualizados correctamente.");
                 return "redirect:/plataforma?estado=todas";
             } catch (ReglaNegocioException e) {

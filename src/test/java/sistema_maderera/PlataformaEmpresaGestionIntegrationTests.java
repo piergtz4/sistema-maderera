@@ -84,7 +84,7 @@ class PlataformaEmpresaGestionIntegrationTests {
         return post("/plataforma/empresas/{id}", empresa.getId())
                 .param("nombreComercial", nombre).param("ruc", ruc)
                 .param("razonSocial", "Maderera Editada SAC")
-                .param("email", "contacto@example.com")
+                .param("email", "contacto@example.com").param("claveActual", CLAVE)
                 .param("telefono", "999888777").param("direccion", "Av. Principal 123");
     }
 

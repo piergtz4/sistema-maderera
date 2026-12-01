@@ -216,7 +216,7 @@ public class UsuarioGestionService {
     @Transactional
     public void cambiarClave(Long id, CambioClaveForm form) {
         validacion.validar(form);
-        Usuario usuario = usuarios.findById(id)
+        Usuario usuario = usuarios.bloquearPorId(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado."));
         if (!encoder.matches(form.getActual(), usuario.getPassword())) {
             throw new ReglaNegocioException("La contraseña actual no es correcta.");
