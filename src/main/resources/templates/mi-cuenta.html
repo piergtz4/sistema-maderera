@@ -5,7 +5,7 @@
 <div class="dashboard-layout">
     <aside th:replace="~{fragments/layout :: sidebar('mi-cuenta')}"></aside>
     <main class="main-content">
-        <header th:replace="~{fragments/layout :: topbar('Mi cuenta', 'Actualiza tu contraseña de acceso')}"></header>
+        <header th:replace="~{fragments/layout :: topbar('Mi cuenta', 'Gestiona el acceso a tu cuenta')}"></header>
         <section class="dashboard-content">
             <section class="dashboard-card form-card">
                 <div class="card-header"><div><h2 th:text="${usuarioNombre}">Usuario</h2><p>Cuenta: <span th:text="${usuario}"></span>. Al cambiar la contraseña tendrás que ingresar de nuevo.</p></div></div>
@@ -19,6 +19,36 @@
                         <label>Confirmar nueva contraseña<input name="confirmacion" type="password" required autocomplete="new-password"></label>
                     </div>
                     <div class="form-actions"><a class="secondary-button" th:href="@{/dashboard}">Cancelar</a><button class="primary-button" type="submit">Cambiar contraseña</button></div>
+                </form>
+            </section>
+            <section class="dashboard-card form-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Verificación en dos pasos</h2>
+                        <p th:if="${verificacionActiva}">Activada. Al ingresar se te pedirá el código de tu celular.</p>
+                        <p th:if="${!verificacionActiva and !verificacionDisponible}">La activación todavía no está disponible.</p>
+                        <p th:if="${!verificacionActiva and verificacionDisponible}">Vincula tu cuenta con Google Authenticator.</p>
+                    </div>
+                </div>
+                <form class="edit-form" th:if="${qrDisponible}" th:action="@{/mi-cuenta/verificacion/activar}" method="post">
+                    <p>Escanea el QR con Google Authenticator y confirma con el código de tu celular.</p>
+                    <img th:src="@{/mi-cuenta/verificacion/qr}" width="224" height="224"
+                         alt="Código QR para vincular la cuenta a Google Authenticator">
+                    <div class="notice error" th:if="${errorTotp}" th:text="${errorTotp}" role="alert"></div>
+                    <div class="form-grid">
+                        <label>Contraseña actual<input name="actual" type="password" maxlength="72" required autocomplete="current-password"></label>
+                        <label>Código de verificación<input name="codigo" inputmode="numeric" pattern="[0-9]{6}"
+                            maxlength="6" required autocomplete="one-time-code"></label>
+                    </div>
+                    <div class="form-actions">
+                        <button class="primary-button" type="submit">Activar verificación</button>
+                    </div>
+                </form>
+                <form class="edit-form" th:if="${!verificacionActiva and verificacionDisponible}"
+                      th:action="@{/mi-cuenta/verificacion/preparar}" method="post">
+                    <p class="notice error" th:if="${errorTotp != null and !qrDisponible}" th:text="${errorTotp}" role="alert"></p>
+                    <div class="form-actions"><button class="secondary-button" type="submit"
+                            th:text="${qrDisponible ? 'Generar otro QR' : 'Generar QR'}">Generar QR</button></div>
                 </form>
             </section>
         </section>

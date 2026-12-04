@@ -52,6 +52,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (parametros.has("clave")) mostrarMensaje("Contraseña actualizada. Inicia sesión de nuevo.", false);
     if (parametros.has("cuenta")) mostrarMensaje("Cuenta actualizada. Inicia sesión de nuevo.", false);
+    if (parametros.has("totp")) mostrarMensaje("Verificación en dos pasos activada. Inicia sesión de nuevo.", false);
+    if (parametros.has("verificacionVencida")) mostrarMensaje("La verificación venció. Inicia sesión de nuevo.");
     if (parametros.has("sesion")) mostrarMensaje("Tu sesión terminó porque cambió tu cuenta. Inicia sesión de nuevo.");
     iniciarCuentaRegresiva(Number(form.dataset.bloqueoRestanteMs));
 
@@ -92,7 +94,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const resultado = await response.json();
             if (response.ok && resultado.success) {
-                window.location.assign("/dashboard");
+                window.location.assign(resultado.redirect || "/dashboard");
                 return;
             }
             mostrarMensaje(resultado.message || "No se pudo iniciar sesión.");

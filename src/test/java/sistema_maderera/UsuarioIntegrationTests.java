@@ -1,5 +1,16 @@
 package sistema_maderera;
 
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
+import java.io.ByteArrayInputStream;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.Base64;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,9 +19,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import sistema_maderera.entity.*;
 import sistema_maderera.repository.*;
+import sistema_maderera.service.VinculacionTotpService.Preparacion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -23,6 +38,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class UsuarioIntegrationTests {
+    private static Instant ahora;
+    @TestBean(methodName = "relojDePrueba", enforceOverride = true)
+    private Clock clock;
+
+    @DynamicPropertySource
+    static void configurarTotp(DynamicPropertyRegistry propiedades) {
+        propiedades.add("maderpro.totp.clave", () -> Base64.getEncoder().encodeToString(new byte[32]));
+    }
+
+    static Clock relojDePrueba() {
+        return new Clock() {
+            @Override public ZoneId getZone() { return ZoneId.of("America/Lima"); }
+            @Override public Clock withZone(ZoneId zona) { return Clock.fixed(ahora, zona); }
+            @Override public Instant instant() { return ahora; }
+        };
+    }
+
     @Autowired MockMvc mvc;
     @Autowired EmpresaRepository empresas;
     @Autowired SedeRepository sedes;
@@ -43,6 +75,7 @@ class UsuarioIntegrationTests {
 
     @BeforeEach
     void preparar() throws Exception {
+        ahora = Instant.now();
         transferencias.deleteAll();
         movimientos.deleteAll();
         inventarios.deleteAll();
@@ -211,6 +244,65 @@ class UsuarioIntegrationTests {
                 .param("claveAdministrador", "ClaveDePrueba1"))
                 .andExpect(redirectedUrl("/usuarios"));
         assertThat(usuarios.findById(local.getId()).orElseThrow().getPassword()).isEqualTo(hash);
+    }
+
+    @Test
+    void qrDeVerificacionSoloEstaDisponibleEnLaSesionQueLoPreparo() throws Exception {
+        String rutaQr = "/mi-cuenta/verificacion/qr";
+        mvc.perform(get(rutaQr)).andExpect(status().is3xxRedirection());
+        mvc.perform(get(rutaQr).session(sesionAdmin)).andExpect(status().isNotFound());
+        mvc.perform(post("/mi-cuenta/verificacion/preparar").session(sesionAdmin).with(csrf()))
+                .andExpect(redirectedUrl("/mi-cuenta"));
+        mvc.perform(get("/mi-cuenta").session(sesionAdmin)).andExpect(status().isOk())
+                .andExpect(content().string(containsString(rutaQr)));
+
+        var respuesta = mvc.perform(get(rutaQr).session(sesionAdmin)).andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andReturn().getResponse();
+        var imagen = ImageIO.read(new ByteArrayInputStream(respuesta.getContentAsByteArray()));
+        int ancho = imagen.getWidth();
+        int alto = imagen.getHeight();
+        int[] pixeles = imagen.getRGB(0, 0, ancho, alto, null, 0, ancho);
+        var lectura = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(ancho, alto, pixeles)));
+        URI enlace = URI.create(new QRCodeReader().decode(lectura).getText());
+        assertThat(enlace.getScheme()).isEqualTo("otpauth");
+        assertThat(enlace.getHost()).isEqualTo("totp");
+        assertThat(enlace.getPath()).isEqualTo("/MADERPRO:Empresa de prueba / Administrador general (admin)");
+        assertThat(enlace.getRawQuery()).matches(
+                "secret=[A-Z2-7]{32}&issuer=MADERPRO&algorithm=SHA1&digits=6&period=30");
+
+        var otraSesion = autenticar("local", "ClaveDePrueba1");
+        mvc.perform(get(rutaQr).session(otraSesion)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void exigeCodigoVigenteYNoReutilizableDespuesDeAceptarLaContrasena() throws Exception {
+        ahora = Instant.ofEpochSecond(59);
+        String secretoDePrueba = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        sesionAdmin.setAttribute("preparacionTotp", new Preparacion(admin.getId(), secretoDePrueba, ahora.plusSeconds(600)));
+        mvc.perform(post("/mi-cuenta/verificacion/activar").session(sesionAdmin).with(csrf())
+                .param("actual", "ClaveDePrueba1").param("codigo", "287082"))
+                .andExpect(redirectedUrl("/?totp"));
+        assertThat(sesionAdmin.isInvalid()).isTrue();
+
+        MockHttpSession pendiente = (MockHttpSession) mvc.perform(post("/login").with(csrf())
+                .param("usuario", "admin").param("password", "ClaveDePrueba1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.redirect").value("/verificar-acceso"))
+                .andReturn().getRequest().getSession(false);
+        mvc.perform(get("/dashboard").session(pendiente)).andExpect(status().isForbidden());
+        mvc.perform(get("/verificar-acceso").session(pendiente)).andExpect(status().isOk());
+        mvc.perform(post("/verificar-acceso").session(pendiente).param("codigo", "287082"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/verificar-acceso").session(pendiente).with(csrf()).param("codigo", "287082"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("ya se usó")));
+        mvc.perform(get("/mi-cuenta").session(pendiente)).andExpect(status().isForbidden());
+
+        ahora = Instant.ofEpochSecond(60);
+        mvc.perform(post("/verificar-acceso").session(pendiente).with(csrf()).param("codigo", "359152"))
+                .andExpect(redirectedUrl("/dashboard"));
+        mvc.perform(get("/mi-cuenta").session(pendiente)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Activada.")));
     }
 
     @Test
