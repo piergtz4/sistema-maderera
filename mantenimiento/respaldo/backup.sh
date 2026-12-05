@@ -38,3 +38,13 @@ aws --endpoint-url "$BUCKET_ENDPOINT" s3 cp "$temporal/$archivo" \
     "s3://$BUCKET_NAME/mysql/$archivo" --only-show-errors
 
 printf 'Respaldo guardado: mysql/%s\n' "$archivo"
+
+mysql --defaults-file="$temporal/mysql.cnf" \
+    --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" --database="$DB_NAME" \
+    --execute="
+        INSERT INTO respaldos_mysql (archivo, creado_en_utc)
+        VALUES ('$archivo', UTC_TIMESTAMP())
+        ON DUPLICATE KEY UPDATE creado_en_utc = UTC_TIMESTAMP();
+    "
+
+printf 'Respaldo registrado en MySQL: %s\n' "$archivo"
