@@ -28,6 +28,13 @@
 
     <main class="contenido">
         <p th:if="${mensaje}" th:text="${mensaje}" class="aviso exito" role="status"></p>
+        <section class="tarjeta monitoreo-resumen" aria-labelledby="titulo-monitoreo">
+            <div class="titulo">
+                <h2 id="titulo-monitoreo">Monitoreo del sistema</h2>
+                <a class="boton secundario" th:href="@{/plataforma/monitoreo}">Ver detalle</a>
+            </div>
+            <div class="monitoreo" th:insert="~{plataforma/monitoreo :: indicadores}"></div>
+        </section>
         <section class="tarjeta">
             <div class="titulo">
                 <h1>Empresas</h1>

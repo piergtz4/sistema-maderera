@@ -158,6 +158,7 @@ class PlataformaEmpresaIntegrationTests {
                 .andExpect(model().attribute("sedeNombre", "Local principal"));
         mvc.perform(get("/productos").session(sesion)).andExpect(status().isOk());
         mvc.perform(get("/plataforma/empresas/nueva").session(sesion)).andExpect(status().isForbidden());
+        mvc.perform(get("/plataforma/monitoreo").session(sesion)).andExpect(status().isForbidden());
     }
 
     // El administrador de plataforma accede al formulario con su sesión real.
@@ -174,6 +175,25 @@ class PlataformaEmpresaIntegrationTests {
                 .andExpect(content().string(containsString("name=\"empresa.ruc\"")));
         mvc.perform(get("/plataforma").session(sesion)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("/plataforma/empresas/nueva")));
+    }
+
+    @Test
+    void muestraMonitoreoSoloAlAdministradorDePlataforma() throws Exception {
+        mvc.perform(get("/plataforma/monitoreo"))
+                .andExpect(redirectedUrl("/plataforma/login"));
+        var administrador = plataforma();
+        mvc.perform(get("/plataforma").with(user(administrador)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/plataforma/monitoreo\"")))
+                .andExpect(content().string(containsString("Monitoreo del sistema")))
+                .andExpect(content().string(containsString("Memoria RAM")))
+                .andExpect(content().string(containsString("Conectada")));
+        mvc.perform(get("/plataforma/monitoreo").with(user(administrador)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("plataforma/monitoreo"))
+                .andExpect(content().string(containsString("Monitoreo del sistema")))
+                .andExpect(content().string(containsString("Memoria RAM")))
+                .andExpect(content().string(containsString("Conectada")));
     }
 
     // Ignora identificadores, roles y estados manipulados desde el formulario.

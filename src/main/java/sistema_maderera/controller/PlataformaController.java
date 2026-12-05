@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import sistema_maderera.security.AdministradorPlataformaPrincipal;
 
+import sistema_maderera.service.MonitoreoPlataformaService;
 import sistema_maderera.service.PlataformaEmpresaService;
 
 @Controller
@@ -18,9 +19,11 @@ import sistema_maderera.service.PlataformaEmpresaService;
 public class PlataformaController {
 
     private final PlataformaEmpresaService empresas;
+    private final MonitoreoPlataformaService monitoreo;
 
-    public PlataformaController(PlataformaEmpresaService empresas) {
+    public PlataformaController(PlataformaEmpresaService empresas, MonitoreoPlataformaService monitoreo) {
         this.empresas = empresas;
+        this.monitoreo = monitoreo;
     }
 
     @GetMapping("/login")
@@ -49,6 +52,14 @@ public class PlataformaController {
         model.addAttribute("nombreAdministrador", administrador.getNombre());
         model.addAttribute("empresas", empresas.listar(activas));
         model.addAttribute("estado", estado);
+        model.addAttribute("lectura", monitoreo.consultar());
         return "plataforma/inicio";
+    }
+
+    @GetMapping("/monitoreo")
+    public String monitoreo(@AuthenticationPrincipal AdministradorPlataformaPrincipal administrador, Model model) {
+        model.addAttribute("nombreAdministrador", administrador.getNombre());
+        model.addAttribute("lectura", monitoreo.consultar());
+        return "plataforma/monitoreo";
     }
 }

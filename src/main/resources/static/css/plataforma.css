@@ -102,6 +102,98 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     font-size: 22px;
 }
 
+.monitoreo {
+    padding: 20px;
+}
+
+.monitoreo-fecha {
+    margin: 0 0 16px;
+}
+
+.monitoreo-fecha time {
+    font-weight: bold;
+}
+
+.monitoreo-cuadricula {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 16px;
+    margin: 0;
+}
+
+.monitoreo-tarjeta {
+    padding: 18px;
+    border: 1px solid #dfd5ca;
+    border-radius: 10px;
+    background: #fcfaf7;
+}
+
+.monitoreo-tarjeta dt {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.monitoreo-tarjeta dd {
+    margin: 0;
+}
+
+.monitoreo-tarjeta p {
+    margin: 8px 0;
+}
+
+.monitoreo-valor {
+    display: block;
+    margin-top: 14px;
+    font-size: 26px;
+    font-variant-numeric: tabular-nums;
+}
+
+.monitoreo-tarjeta meter {
+    display: block;
+    width: 100%;
+    height: 12px;
+    margin-top: 9px;
+}
+
+.monitoreo-tiempo {
+    font-weight: bold;
+}
+
+.monitoreo-resumen {
+    margin-bottom: 20px;
+}
+
+.monitoreo-resumen .titulo {
+    padding: 12px 20px;
+}
+
+.monitoreo-resumen .titulo h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.monitoreo-resumen .monitoreo {
+    padding: 14px 20px;
+}
+
+.monitoreo-resumen .monitoreo-cuadricula {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+}
+
+.monitoreo-resumen .monitoreo-tarjeta {
+    padding: 12px 14px;
+}
+
+.monitoreo-resumen .monitoreo-valor {
+    margin-top: 8px;
+    font-size: 22px;
+}
+
+.monitoreo-resumen .monitoreo-descripcion,
+.monitoreo-resumen meter {
+    display: none;
+}
+
 .tabla-contenedor {
     overflow-x: auto;
 }

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MADERPRO | Monitoreo</title>
+    <link rel="stylesheet" th:href="@{/css/plataforma.css}">
+</head>
+<body>
+    <header class="encabezado">
+        <div class="barra">
+            <div class="marca">
+                <img th:src="@{/img/LogoPro.png}" alt="Logo MADERPRO">
+                <div>
+                    <strong>MADER<span>PRO</span></strong>
+                    <p>Administración de plataforma</p>
+                </div>
+            </div>
+            <div class="cuenta">
+                <span th:text="${nombreAdministrador}">Administrador</span>
+                <form th:action="@{/plataforma/logout}" method="post">
+                    <button type="submit">Cerrar sesión</button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <main class="contenido">
+        <section class="tarjeta" aria-labelledby="titulo-monitoreo">
+            <div class="titulo">
+                <h1 id="titulo-monitoreo">Monitoreo del sistema</h1>
+                <div class="acciones">
+                    <a class="boton secundario" th:href="@{/plataforma}">Volver a empresas</a>
+                    <a class="boton principal" th:href="@{/plataforma/monitoreo}">Actualizar lectura</a>
+                </div>
+            </div>
+
+            <div class="monitoreo">
+                <p class="ayuda monitoreo-fecha">
+                    Última lectura
+                    <time th:datetime="${lectura.fecha}" th:text="${#temporals.format(lectura.fecha, 'dd/MM/yyyy HH:mm:ss')}"></time>
+                </p>
+
+                <dl class="monitoreo-cuadricula" th:fragment="indicadores">
+                    <div class="monitoreo-tarjeta">
+                        <dt>CPU</dt>
+                        <dd>
+                            <p class="ayuda monitoreo-descripcion">Uso reciente del proceso de MADERPRO</p>
+                            <strong class="monitoreo-valor" th:if="${lectura.cpuPorcentaje != null}"
+                                    th:text="${#numbers.formatDecimal(lectura.cpuPorcentaje, 1, 1, 'COMMA') + ' %'}"></strong>
+                            <meter th:if="${lectura.cpuPorcentaje != null}" min="0" max="100"
+                                   th:value="${lectura.cpuPorcentaje}" aria-label="Uso de CPU"></meter>
+                            <p class="ayuda" th:if="${lectura.cpuPorcentaje == null}">Lectura no disponible</p>
+                        </dd>
+                    </div>
+
+                    <div class="monitoreo-tarjeta">
+                        <dt>Memoria RAM</dt>
+                        <dd>
+                            <p class="ayuda monitoreo-descripcion">Uso del entorno donde se ejecuta MADERPRO</p>
+                            <div th:if="${lectura.memoria != null}" th:with="memoria=${lectura.memoria}">
+                                <strong class="monitoreo-valor"
+                                        th:text="${#numbers.formatInteger(memoria.usadaMiB, 1, 'POINT') + ' MiB'}"></strong>
+                                <p class="ayuda" th:text="${'de ' + #numbers.formatInteger(memoria.totalMiB, 1, 'POINT') + ' MiB'}"></p>
+                                <meter min="0" max="100" th:value="${memoria.porcentaje}" aria-label="Uso de memoria RAM"></meter>
+                            </div>
+                            <p class="ayuda" th:if="${lectura.memoria == null}">Lectura no disponible</p>
+                        </dd>
+                    </div>
+
+                    <div class="monitoreo-tarjeta">
+                        <dt>Aplicación</dt>
+                        <dd>
+                            <p><span class="estado activa">En línea</span></p>
+                            <p class="ayuda monitoreo-descripcion">Tiempo desde el último arranque</p>
+                            <p class="monitoreo-tiempo" th:with="tiempo=${lectura.tiempoActivo}">
+                                <span th:if="${tiempo.toDaysPart() > 0}" th:text="${tiempo.toDaysPart() + ' d'}"></span>
+                                <span th:text="${tiempo.toHoursPart() + ' h ' + tiempo.toMinutesPart() + ' min'}"></span>
+                            </p>
+                        </dd>
+                    </div>
+
+                    <div class="monitoreo-tarjeta">
+                        <dt>Base de datos</dt>
+                        <dd>
+                            <p><span class="estado" th:classappend="${lectura.baseDisponible ? 'activa' : 'inactiva'}"
+                                     th:text="${lectura.baseDisponible ? 'Conectada' : 'Sin conexión'}"></span></p>
+                            <p class="ayuda monitoreo-descripcion">Comprobación de la conexión usada por MADERPRO</p>
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
