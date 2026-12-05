@@ -88,6 +88,20 @@
                             <p class="ayuda monitoreo-descripcion">Comprobación de la conexión usada por MADERPRO</p>
                         </dd>
                     </div>
+
+                    <div class="monitoreo-tarjeta" th:with="respaldo=${lectura.respaldo}">
+                        <dt>Respaldo de MySQL</dt>
+                        <dd>
+                            <div th:if="${respaldo.fecha != null}">
+                                <p class="ayuda monitoreo-descripcion">Último respaldo registrado, hora de Perú</p>
+                                <p class="monitoreo-tiempo"><time th:datetime="${respaldo.fecha}"
+                                    th:text="${#temporals.format(respaldo.fecha, 'dd/MM/yyyy HH:mm')}"></time></p>
+                                <p class="ayuda monitoreo-descripcion monitoreo-archivo" th:text="${respaldo.archivo}"></p>
+                            </div>
+                            <p class="ayuda" th:if="${respaldo.disponible and respaldo.fecha == null}">Sin respaldos registrados</p>
+                            <p class="ayuda" th:unless="${respaldo.disponible}">Lectura no disponible</p>
+                        </dd>
+                    </div>
                 </dl>
             </div>
         </section>

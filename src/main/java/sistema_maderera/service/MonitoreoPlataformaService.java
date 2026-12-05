@@ -1,7 +1,9 @@
 package sistema_maderera.service;
 
 import com.sun.management.OperatingSystemMXBean;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import sistema_maderera.repository.RespaldoMysqlRepository;
 
 import javax.sql.DataSource;
 import java.lang.management.ManagementFactory;
@@ -9,16 +11,21 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 @Service
 public class MonitoreoPlataformaService {
     private static final double BYTES_POR_MIB = 1024.0 * 1024;
+    private static final ResumenRespaldo RESPALDO_NO_DISPONIBLE = new ResumenRespaldo(false, null, null);
+    private static final ResumenRespaldo SIN_RESPALDOS = new ResumenRespaldo(true, null, null);
 
     private final DataSource datos;
+    private final RespaldoMysqlRepository respaldos;
     private final Clock reloj;
 
-    public MonitoreoPlataformaService(DataSource datos, Clock reloj) {
+    public MonitoreoPlataformaService(DataSource datos, RespaldoMysqlRepository respaldos, Clock reloj) {
         this.datos = datos;
+        this.respaldos = respaldos;
         this.reloj = reloj;
     }
 
@@ -42,7 +49,8 @@ public class MonitoreoPlataformaService {
         }
 
         Duration tiempoActivo = Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime());
-        return new Lectura(cpuPorcentaje, memoria, tiempoActivo, baseDisponible, OffsetDateTime.now(reloj));
+        return new Lectura(cpuPorcentaje, memoria, tiempoActivo, baseDisponible, OffsetDateTime.now(reloj),
+                consultarUltimoRespaldo(baseDisponible));
     }
 
     // Comprueba la conexión sin mostrar detalles internos de un error
@@ -54,8 +62,26 @@ public class MonitoreoPlataformaService {
         }
     }
 
+    // Muestra la fecha de la última copia en la zona horaria de MADERPRO
+    private ResumenRespaldo consultarUltimoRespaldo(boolean baseDisponible) {
+        if (!baseDisponible) {
+            return RESPALDO_NO_DISPONIBLE;
+        }
+        try {
+            return respaldos.findFirstByOrderByCreadoEnUtcDescArchivoDesc()
+                    .map(respaldo -> new ResumenRespaldo(true, respaldo.getArchivo(),
+                            respaldo.getCreadoEnUtc().atOffset(ZoneOffset.UTC)
+                                    .atZoneSameInstant(reloj.getZone()).toOffsetDateTime()))
+                    .orElse(SIN_RESPALDOS);
+        } catch (DataAccessException e) {
+            return RESPALDO_NO_DISPONIBLE;
+        }
+    }
+
     public record Lectura(Double cpuPorcentaje, Memoria memoria, Duration tiempoActivo,
-                          boolean baseDisponible, OffsetDateTime fecha) {}
+                          boolean baseDisponible, OffsetDateTime fecha, ResumenRespaldo respaldo) {}
 
     public record Memoria(double usadaMiB, double totalMiB, double porcentaje) {}
+
+    public record ResumenRespaldo(boolean disponible, String archivo, OffsetDateTime fecha) {}
 }

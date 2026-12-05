@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -35,6 +36,8 @@ import sistema_maderera.dto.SedeForm;
 import sistema_maderera.dto.UsuarioForm;
 import sistema_maderera.entity.PeriodicidadPlan;
 
+import java.time.LocalDateTime;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -58,6 +61,7 @@ class PlataformaEmpresaIntegrationTests {
     @Autowired PasswordEncoder encoder;
     @Autowired EntityManager entityManager;
     @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
     @Autowired SedeService gestionSedes;
     @Autowired UsuarioGestionService gestionUsuarios;
     @Autowired PlanEmpresaService planes;
@@ -187,6 +191,7 @@ class PlataformaEmpresaIntegrationTests {
                 .andExpect(content().string(containsString("href=\"/plataforma/monitoreo\"")))
                 .andExpect(content().string(containsString("Monitoreo del sistema")))
                 .andExpect(content().string(containsString("Memoria RAM")))
+                .andExpect(content().string(containsString("Sin respaldos registrados")))
                 .andExpect(content().string(containsString("Conectada")));
         mvc.perform(get("/plataforma/monitoreo").with(user(administrador)))
                 .andExpect(status().isOk())
@@ -194,6 +199,25 @@ class PlataformaEmpresaIntegrationTests {
                 .andExpect(content().string(containsString("Monitoreo del sistema")))
                 .andExpect(content().string(containsString("Memoria RAM")))
                 .andExpect(content().string(containsString("Conectada")));
+    }
+
+    @Test
+    void muestraUltimoRespaldoRegistradoEnHoraDePeru() throws Exception {
+        String insertar = "INSERT INTO respaldos_mysql (archivo, creado_en_utc) VALUES (?, ?)";
+        String ultimo = "maderpro-20261205T070000Z.sql.gz.age";
+        String anterior = "maderpro-20261204T070000Z.sql.gz.age";
+        jdbc.update(insertar, ultimo, LocalDateTime.of(2026, 12, 5, 7, 0));
+        jdbc.update(insertar, anterior, LocalDateTime.of(2026, 12, 4, 7, 0));
+
+        var administrador = plataforma();
+        mvc.perform(get("/plataforma").with(user(administrador)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Respaldo de MySQL")))
+                .andExpect(content().string(containsString("05/12/2026 02:00")));
+        mvc.perform(get("/plataforma/monitoreo").with(user(administrador)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(ultimo)))
+                .andExpect(content().string(not(containsString(anterior))));
     }
 
     // Ignora identificadores, roles y estados manipulados desde el formulario.
